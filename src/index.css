@@ -124,6 +124,124 @@ html, body, #root, .game-shell, .canvas-mount {
   margin-top: 2px;
 }
 
+/* Option 3: Slim Vertical Edge Timing Meter */
+.edge-meter {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  top: 44%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 14;
+  opacity: 0.32;
+  transition: opacity 0.16s ease;
+}
+
+.edge-meter.active {
+  opacity: 1;
+}
+
+.edge-label {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.edge-label.early { color: #fbbf24; }
+.edge-label.late { color: #f87171; }
+
+.edge-track {
+  position: relative;
+  width: 18px;
+  height: 196px;
+  border-radius: 99px;
+  background: rgba(10, 18, 34, 0.88);
+  border: 1.5px solid rgba(226, 232, 240, 0.35);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+}
+
+.edge-meter.sweet .edge-track {
+  border-color: #4ade80;
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.65);
+}
+
+.edge-zone-early {
+  height: 62%;
+  border-radius: 99px 99px 0 0;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.42), rgba(245, 158, 11, 0.16));
+}
+
+.edge-zone-sweet {
+  height: 18%;
+  background: linear-gradient(180deg, #16a34a, #4ade80, #16a34a);
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.7);
+}
+
+.edge-zone-late {
+  height: 20%;
+  border-radius: 0 0 99px 99px;
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.35), rgba(239, 68, 68, 0.72));
+}
+
+.edge-sweet-tag {
+  position: absolute;
+  right: 24px;
+  top: 71%;
+  transform: translateY(-50%);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #4ade80;
+  background: rgba(5, 46, 22, 0.85);
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  padding: 2px 5px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.edge-ball-marker {
+  position: absolute;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 55%, #7f1d1d);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.85);
+}
+
+.edge-ball-marker::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border-top: 1.5px dashed #fef08a;
+  transform: rotate(-25deg);
+}
+
+.edge-meter.sweet .edge-ball-marker {
+  border-color: #bbf7d0;
+  box-shadow: 0 0 16px #4ade80;
+  transform: translate(-50%, -50%) scale(1.18);
+}
+
+.run-float-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px);
+  transform: translateX(-50%);
+  z-index: 15;
+  width: 220px;
+}
+
 .hud-bottom {
   position: absolute;
   left: 12px;
@@ -173,7 +291,7 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .hud-center {
   flex: 1;
-  max-width: 240px;
+  max-width: 220px;
   display: flex;
   justify-content: center;
   padding-bottom: 10px;
@@ -195,9 +313,9 @@ html, body, #root, .game-shell, .canvas-mount {
   opacity: 1;
 }
 
-.timing-zone-early { width: 76%; background: rgba(245, 158, 11, 0.35); }
-.timing-zone-sweet { width: 14%; background: #22c55e; }
-.timing-zone-late { width: 10%; background: rgba(239, 68, 68, 0.55); }
+.timing-zone-early { width: 62%; background: rgba(245, 158, 11, 0.35); }
+.timing-zone-sweet { width: 18%; background: #22c55e; }
+.timing-zone-late { width: 20%; background: rgba(239, 68, 68, 0.55); }
 
 .timing-cursor {
   position: absolute;
@@ -210,14 +328,15 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .run-btn {
   width: 100%;
-  padding: 13px 14px;
+  padding: 12px 14px;
   border-radius: 12px;
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.25);
   background: #22c55e;
   color: #052e16;
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 0.04em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
   cursor: pointer;
 }
 
@@ -236,7 +355,7 @@ html, body, #root, .game-shell, .canvas-mount {
 .shot-pills {
   display: flex;
   gap: 5px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .mini-pill {
@@ -247,6 +366,7 @@ html, body, #root, .game-shell, .canvas-mount {
   font-weight: 800;
   padding: 5px 8px;
   border-radius: 8px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
