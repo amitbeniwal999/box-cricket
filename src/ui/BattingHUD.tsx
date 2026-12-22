@@ -17,7 +17,7 @@ export const BattingHUD: React.FC<Props> = ({
   onToggleRun,
 }) => {
   const [shot, setShot] = useState<ShotType>('ground');
-  const [knob, setKnob] = useState({ x: 0, y: -0.7 });
+  const [knob, setKnob] = useState({ x: 0, y: -0.75 });
   const padRef = useRef<HTMLDivElement>(null);
 
   const updateStick = (clientX: number, clientY: number) => {
@@ -43,70 +43,77 @@ export const BattingHUD: React.FC<Props> = ({
     onShotType(s);
   };
 
+  const pct = Math.min(100, Math.max(0, snap.timingProgress * 100));
+  const inSweetSpot = snap.timingActive && pct >= 62 && pct <= 80;
+
   return (
-    <div className="hud-bottom">
-      {/* Left: Shot Direction Joystick */}
-      <div className="stick-wrap">
-        <div
-          ref={padRef}
-          className="joystick"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            updateStick(e.clientX, e.clientY);
-          }}
-          onPointerMove={(e) => {
-            if (e.buttons > 0) updateStick(e.clientX, e.clientY);
-          }}
-        >
-          <span className="dir-label dir-top">6 NET</span>
-          <span className="dir-label dir-left">OFF</span>
-          <span className="dir-label dir-right">LEG</span>
-          <div
-            className="joystick-knob"
-            style={{ transform: `translate(${knob.x * 28}px, ${knob.y * 28}px)` }}
-          />
+    <>
+      {/* Option 3: Slim Vertical Edge Timing Meter (Right Side, Ball-Travel Synced) */}
+      <div className={`edge-meter ${snap.timingActive ? 'active' : ''} ${inSweetSpot ? 'sweet' : ''}`}>
+        <span className="edge-label early">EARLY</span>
+        <div className="edge-track">
+          <div className="edge-zone-early" />
+          <div className="edge-zone-sweet" />
+          <div className="edge-zone-late" />
+          <span className="edge-sweet-tag">SWEET</span>
+          <div className="edge-ball-marker" style={{ top: `${pct}%` }} />
         </div>
+        <span className="edge-label late">LATE</span>
       </div>
 
-      {/* Center: Persistent RUN button when ball is live OR Timing Bar during delivery */}
-      <div className="hud-center">
-        {snap.canRun ? (
+      {/* Floating Run Button (Above thumb controls so nothing ever gets crushed) */}
+      {snap.canRun && (
+        <div className="run-float-wrap">
           <button
             className={`run-btn ${snap.isRunning ? 'cancel' : ''}`}
             onClick={onToggleRun}
           >
             {snap.isRunning ? 'CANCEL RUN' : 'RUN BETWEEN WICKETS'}
           </button>
-        ) : (
-          <div className={`timing-bar ${snap.timingActive ? 'active' : ''}`}>
-            <div className="timing-zone-early" />
-            <div className="timing-zone-sweet" />
-            <div className="timing-zone-late" />
+        </div>
+      )}
+
+      {/* Bottom Split-Thumb Controls */}
+      <div className="hud-bottom">
+        <div className="stick-wrap">
+          <div
+            ref={padRef}
+            className="joystick"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              updateStick(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (e.buttons > 0) updateStick(e.clientX, e.clientY);
+            }}
+          >
+            <span className="dir-label dir-top">6 NET</span>
+            <span className="dir-label dir-left">OFF</span>
+            <span className="dir-label dir-right">LEG</span>
             <div
-              className="timing-cursor"
-              style={{ left: `${Math.min(98, snap.timingProgress * 100)}%` }}
+              className="joystick-knob"
+              style={{ transform: `translate(${knob.x * 28}px, ${knob.y * 28}px)` }}
             />
           </div>
-        )}
-      </div>
-
-      {/* Right: Shot Type + Big SWING button */}
-      <div className="swing-wrap">
-        <div className="shot-pills">
-          {(['defend', 'ground', 'loft'] as ShotType[]).map((s) => (
-            <button
-              key={s}
-              className={`mini-pill ${shot === s ? 'selected' : ''}`}
-              onClick={() => selectShot(s)}
-            >
-              {s.toUpperCase()}
-            </button>
-          ))}
         </div>
-        <button className="action-btn swing" onPointerDown={onSwing}>
-          SWING
-        </button>
+
+        <div className="swing-wrap">
+          <div className="shot-pills">
+            {(['defend', 'ground', 'loft'] as ShotType[]).map((s) => (
+              <button
+                key={s}
+                className={`mini-pill ${shot === s ? 'selected' : ''}`}
+                onClick={() => selectShot(s)}
+              >
+                {s.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button className="action-btn swing" onPointerDown={onSwing}>
+            SWING
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   );
 };
