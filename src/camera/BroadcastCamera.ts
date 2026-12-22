@@ -2,19 +2,21 @@ import * as THREE from 'three';
 import { CameraMode, VenueConfig } from '../types/game';
 
 /**
- * Clean TV Broadcast & All-Field Tactical Camera System.
- * - Broadcast mode: Elevated behind-bowler TV lens focused cleanly on batter & pitch (no giant dark dead space).
- * - All-Field Tactical mode (auto-triggers on bat contact): Smoothly pulls up & back so ALL 6 fielders + both batters are clearly visible.
+ * Mode 3 + 4 Behind-the-Batter Camera System:
+ * - Before delivery (Mode 3): High Tactical Arena view behind the batter (~7m lift) showing batter, pitch, bowler run-up & fielders.
+ * - After ball is hit (Mode 4): Dynamic Auto-Zoom Wide (~12m lift + wider FOV) framing all 6 fielders, both batters & ball path.
  */
 export class BroadcastCamera {
   public camera: THREE.PerspectiveCamera;
   public mode: CameraMode = 'broadcast';
-  private desiredPos = new THREE.Vector3(0, 4.6, -10.8);
-  private desiredLook = new THREE.Vector3(0, 1.05, 4.6);
-  private currentLook = new THREE.Vector3(0, 1.05, 4.6);
+  private desiredPos = new THREE.Vector3(0, 7.2, 13.6);
+  private desiredLook = new THREE.Vector3(0, 0.7, -1.6);
+  private currentLook = new THREE.Vector3(0, 0.7, -1.6);
+  private baseFov = 54;
+  private targetFov = 54;
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.1, 160);
     this.camera.position.copy(this.desiredPos);
     this.camera.lookAt(this.currentLook);
   }
@@ -22,8 +24,8 @@ export class BroadcastCamera {
   public resize(width: number, height: number): void {
     const aspect = width / Math.max(1, height);
     this.camera.aspect = aspect;
-    // Slightly wider FOV on portrait phones so both off and leg sides stay framed
-    this.camera.fov = aspect < 0.85 ? 50 : 38;
+    this.baseFov = aspect < 0.85 ? 58 : 44;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
   }
 
@@ -34,26 +36,40 @@ export class BroadcastCamera {
     ballInPlay: boolean
   ): void {
     const isPortrait = this.camera.aspect < 0.85;
-    const hp = venue.pitchLength / 2;
+    const halfL = venue.length / 2;
 
     if (this.mode === 'allField' || (this.mode === 'broadcast' && ballInPlay)) {
-      // Wide Tactical All-Field View: shows all 6 fielders, both batters, and ball flight cleanly
-      const pullZ = isPortrait ? -venue.length * 0.68 : -venue.length * 0.56;
-      const pullY = isPortrait ? 13.8 : 11.2;
-      this.desiredPos.set(ballPos.x * 0.18, pullY, pullZ);
-      this.desiredLook.set(ballPos.x * 0.25, 0.6, ballPos.z * 0.28);
+      // MODE 4: Dynamic Auto-Zoom Wide (all 6 fielders + full turf + running batters)
+      const wideZ = halfL + (isPortrait ? 5.8 : 4.2);
+      const wideY = isPortrait ? 12.6 : 10.6;
+      const panX = THREE.MathUtils.clamp(ballPos.x * 0.24, -2.6, 2.6);
+      const lookZ = THREE.MathUtils.clamp(ballPos.z * 0.22 - 1.2, -5.0, 2.5);
+
+      this.desiredPos.set(panX, wideY, wideZ);
+      this.desiredLook.set(panX * 0.75, 0.4, lookZ);
+      this.targetFov = this.baseFov + (isPortrait ? 8 : 6);
     } else if (this.mode === 'bowler') {
-      this.desiredPos.set(-0.85, 2.35, -hp - 3.6);
-      this.desiredLook.set(0, 1.0, hp);
+      // Optional Pro Close Behind-Batter view (lower lift for tight ball reading)
+      this.desiredPos.set(-0.35, isPortrait ? 3.8 : 3.4, halfL - 3.6);
+      this.desiredLook.set(0, 0.95, -3.2);
+      this.targetFov = this.baseFov - 6;
     } else {
-      // Classic TV Broadcast Framing: batter is big & sharp in upper-middle, pitch fills frame, zero dead ceiling space
-      this.desiredPos.set(-0.95, isPortrait ? 4.3 : 3.9, isPortrait ? -hp - 4.4 : -hp - 4.9);
-      this.desiredLook.set(0, 1.05, hp - 0.8);
+      // MODE 3: High Tactical Arena (behind the batter before & during delivery)
+      const tacZ = halfL + (isPortrait ? 0.6 : -0.4);
+      const tacY = isPortrait ? 7.4 : 6.8;
+      this.desiredPos.set(0, tacY, tacZ);
+      this.desiredLook.set(0, 0.65, -1.8);
+      this.targetFov = this.baseFov;
     }
 
-    const lerpRate = 1 - Math.exp(-5.2 * dt);
-    this.camera.position.lerp(this.desiredPos, lerpRate);
-    this.currentLook.lerp(this.desiredLook, lerpRate);
+    const posRate = 1 - Math.exp(-(ballInPlay ? 4.2 : 5.5) * dt);
+    this.camera.position.lerp(this.desiredPos, posRate);
+    this.currentLook.lerp(this.desiredLook, posRate);
     this.camera.lookAt(this.currentLook);
+
+    if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, this.targetFov, posRate);
+      this.camera.updateProjectionMatrix();
+    }
   }
 }
