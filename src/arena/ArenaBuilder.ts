@@ -19,12 +19,12 @@ export class ArenaBuilder {
   public pitchMarkerRing!: THREE.Mesh;
   private backWallMesh!: THREE.Mesh;
   private keeperWallMesh!: THREE.Mesh;
+  private keeperBoardMesh!: THREE.Mesh;
   private roofGroup = new THREE.Group();
   private impactRing!: THREE.Mesh;
   private impactTimer = 0;
 
   public build(venue: VenueConfig, scene: THREE.Scene): void {
-    // Clear previous arena if rebuilding
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
@@ -35,11 +35,9 @@ export class ArenaBuilder {
     const h = venue.height;
     const halfPitch = venue.pitchLength / 2;
 
-    // Sky / Atmosphere
     scene.background = new THREE.Color(venue.skyTop);
-    scene.fog = new THREE.Fog(venue.skyBottom, 34, 82);
+    scene.fog = new THREE.Fog(venue.skyBottom, 42, 98);
 
-    // Turf floor
     const turfTex = TextureFactory.createTurfTexture(venue.turfPrimary, venue.turfSecondary);
     const turfMat = new THREE.MeshStandardMaterial({
       map: turfTex,
@@ -51,7 +49,6 @@ export class ArenaBuilder {
     turf.receiveShadow = true;
     this.group.add(turf);
 
-    // Rolled clay pitch
     const pitchTex = TextureFactory.createPitchTexture();
     const pitchMat = new THREE.MeshStandardMaterial({
       map: pitchTex,
@@ -64,7 +61,6 @@ export class ArenaBuilder {
     pitch.receiveShadow = true;
     this.group.add(pitch);
 
-    // Boundary perimeter floor trim
     const trimMat = new THREE.MeshStandardMaterial({ color: '#e8eef5', roughness: 0.6 });
     const makeBorder = (w: number, d: number, x: number, z: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), trimMat);
@@ -76,8 +72,7 @@ export class ArenaBuilder {
     makeBorder(0.14, venue.length, -halfW, 0);
     makeBorder(0.14, venue.length, halfW, 0);
 
-    // Advertising / Scoring zone skirts (low 1.15m height so never clutters view)
-    // STRAIGHT BOUNDARY WALL (behind bowler at z = -halfL) -> 6 FULL / 4 BOUNCE
+    // Straight boundary wall behind bowler (z = -halfL) -> 6 FULL / 4 BOUNCE
     const straightTex = TextureFactory.createZoneBannerTexture(
       'STRAIGHT BOUNDARY',
       '6 RUNS FULL  •  4 RUNS BOUNCE',
@@ -90,21 +85,20 @@ export class ArenaBuilder {
     straightBoard.position.set(0, 0.68, -halfL + 0.05);
     this.group.add(straightBoard);
 
-    // BEHIND KEEPER WALL (z = +halfL) -> LIVE BALL / BYES ONLY (NOT A 6!)
+    // Behind-keeper wall (z = +halfL) -> auto-hidden when camera is behind batter
     const keeperTex = TextureFactory.createZoneBannerTexture(
       'WICKETKEEPER END',
       'LIVE BALL  •  BYES ONLY',
       '#38bdf8'
     );
-    const keeperBoard = new THREE.Mesh(
+    this.keeperBoardMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(venue.width - 0.6, 1.1),
       new THREE.MeshBasicMaterial({ map: keeperTex, side: THREE.DoubleSide })
     );
-    keeperBoard.rotation.y = Math.PI;
-    keeperBoard.position.set(0, 0.6, halfL - 0.05);
-    this.group.add(keeperBoard);
+    this.keeperBoardMesh.rotation.y = Math.PI;
+    this.keeperBoardMesh.position.set(0, 0.6, halfL - 0.05);
+    this.group.add(this.keeperBoardMesh);
 
-    // SIDE BOARDS (x = ±halfW) -> 2 FULL / 1 BOUNCE
     const sideTex = TextureFactory.createZoneBannerTexture(
       'SIDE NET ZONE',
       '2 RUNS FULL  •  1 RUN BOUNCE',
@@ -121,7 +115,6 @@ export class ArenaBuilder {
     rightBoard.position.set(-halfW + 0.05, 0.55, 0);
     this.group.add(rightBoard);
 
-    // Semi-transparent Protective Nets
     const netTex = TextureFactory.createNetTexture();
     const netMat = new THREE.MeshBasicMaterial({
       map: netTex,
@@ -144,7 +137,6 @@ export class ArenaBuilder {
     makeWallNet(venue.length, halfW, 0, -Math.PI / 2);
     makeWallNet(venue.length, -halfW, 0, Math.PI / 2);
 
-    // Corner structural poles (clean steel, never blocking pitch view)
     const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.65, roughness: 0.35 });
     const poles: [number, number][] = [
       [-halfW, -halfL], [halfW, -halfL],
@@ -157,7 +149,6 @@ export class ArenaBuilder {
       this.group.add(pole);
     });
 
-    // Overhead lighting bars (placed high on sides so NEVER cuts across broadcast camera)
     const ledMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
     const ledHousingMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.5, roughness: 0.4 });
     [-halfW + 0.5, halfW - 0.5].forEach((lx) => {
@@ -190,13 +181,11 @@ export class ArenaBuilder {
     }
     this.group.add(this.roofGroup);
 
-    // Stumps (Batter end +halfPitch, Bowler end -halfPitch)
     this.batterStumps = this.createStumps(halfPitch);
     this.bowlerStumps = this.createStumps(-halfPitch);
     this.group.add(this.batterStumps.group);
     this.group.add(this.bowlerStumps.group);
 
-    // Pitch bounce target marker
     this.pitchMarker = new THREE.Mesh(
       new THREE.CircleGeometry(0.24, 24),
       new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.72, depthWrite: false })
@@ -213,7 +202,6 @@ export class ArenaBuilder {
     this.pitchMarkerRing.position.set(0, 0.032, 2.6);
     this.group.add(this.pitchMarkerRing);
 
-    // Net impact ripple indicator
     this.impactRing = new THREE.Mesh(
       new THREE.RingGeometry(0.2, 0.55, 24),
       new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide })
@@ -301,10 +289,12 @@ export class ArenaBuilder {
   }
 
   public updateCameraVisibility(cameraPos: THREE.Vector3, venue: VenueConfig): void {
-    // Automatically hide camera-side net and high roof so camera view is 100% unobstructed
-    this.backWallMesh.visible = cameraPos.z > -venue.length / 2 + 1.2;
-    this.keeperWallMesh.visible = cameraPos.z < venue.length / 2 - 1.2;
-    this.roofGroup.visible = cameraPos.y < venue.height - 1.2;
+    const halfL = venue.length / 2;
+    this.backWallMesh.visible = cameraPos.z > -halfL + 1.5;
+    const behindKeeper = cameraPos.z >= halfL - 2.2;
+    this.keeperWallMesh.visible = !behindKeeper;
+    this.keeperBoardMesh.visible = !behindKeeper;
+    this.roofGroup.visible = cameraPos.y < venue.height - 2.0;
   }
 
   public update(dt: number): void {
