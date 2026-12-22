@@ -23,7 +23,7 @@ import { BroadcastCamera } from '../camera/BroadcastCamera';
 import { MatchController } from '../match/MatchController';
 import { AudioEngine } from './AudioEngine';
 
-const SWEET_SPOT = 0.71; // Center of the 62%–80% green band on the vertical meter
+const SWEET_SPOT = 0.71;
 
 export class GameEngine {
   private container: HTMLElement;
@@ -60,7 +60,6 @@ export class GameEngine {
   private fpsAccum = 0;
   private fpsFrames = 0;
 
-  // Delivery / Batting state
   private phaseTimer = 0;
   private currentBounceX = 0;
   private currentBounceZ = 2.4;
@@ -74,7 +73,6 @@ export class GameEngine {
   private timingActive = false;
   private timingFreezeTimer = 0;
 
-  // Live ball & running state
   private runsThisBall = 0;
   private boundaryRuns = 0;
   private wicketThisBall: string | null = null;
@@ -127,7 +125,7 @@ export class GameEngine {
     this.scene.add(this.ambientLight);
 
     this.sunLight = new THREE.DirectionalLight('#fffbeb', 1.6);
-    this.sunLight.position.set(10, 18, -8);
+    this.sunLight.position.set(10, 18, 8);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.camera.left = -18;
     this.sunLight.shadow.camera.right = 18;
@@ -151,10 +149,11 @@ export class GameEngine {
     const batColor = this.match.innings.battingTeam === 'player' ? '#2563eb' : '#dc2626';
     const bowlColor = this.match.innings.battingTeam === 'player' ? '#dc2626' : '#2563eb';
 
+    // Right-handed batter stands slightly on leg side (-X) facing off side (+X)
     this.batter = new CricketerActor(
       this.charLoader.spawn('batter', batColor, '#f8fafc'),
       'BATTER',
-      new THREE.Vector3(0.32, 0, hp - 0.45)
+      new THREE.Vector3(-0.34, 0, hp - 0.45)
     );
     this.batter.setStance();
     this.scene.add(this.batter.rig.root);
@@ -162,21 +161,21 @@ export class GameEngine {
     this.nonStriker = new CricketerActor(
       this.charLoader.spawn('batter', batColor, '#f8fafc'),
       'NON-STRIKER',
-      new THREE.Vector3(-0.95, 0, -hp + 0.35)
+      new THREE.Vector3(0.95, 0, -hp + 0.35)
     );
     this.scene.add(this.nonStriker.rig.root);
 
     this.bowler = new CricketerActor(
       this.charLoader.spawn('bowler', bowlColor, '#0f172a'),
       'BOWLER',
-      new THREE.Vector3(0.55, 0, -hp - 4.4)
+      new THREE.Vector3(-0.55, 0, -hp - 4.4)
     );
     this.scene.add(this.bowler.rig.root);
 
     this.umpire = new CricketerActor(
       this.charLoader.spawn('umpire', '#f8fafc', '#1e293b'),
       'UMPIRE',
-      new THREE.Vector3(-0.1, 0, -hp - 1.2)
+      new THREE.Vector3(0.15, 0, -hp - 1.2)
     );
     this.scene.add(this.umpire.rig.root);
 
@@ -192,7 +191,7 @@ export class GameEngine {
       fielders.push(actor);
     }
     this.fieldingAI.setFielders(fielders, venue);
-    this.ball.reset(new THREE.Vector3(0.55, 1.9, -hp - 4.4));
+    this.ball.reset(new THREE.Vector3(-0.55, 1.9, -hp - 4.4));
   }
 
   public applyGraphics(tier: GraphicsTier): void {
@@ -278,10 +277,10 @@ export class GameEngine {
     this.arena.resetStumps();
     this.fieldingAI.resetForBall();
 
-    this.batter.pos.set(0.32, 0, hp - 0.45);
+    this.batter.pos.set(-0.34, 0, hp - 0.45);
     this.batter.setStance();
-    this.nonStriker.pos.set(-0.95, 0, -hp + 0.35);
-    this.bowler.pos.set(0.55, 0, -hp - 4.4);
+    this.nonStriker.pos.set(0.95, 0, -hp + 0.35);
+    this.bowler.pos.set(-0.55, 0, -hp - 4.4);
     this.bowler.rig.root.rotation.set(0, 0, 0);
 
     this.swungThisBall = false;
@@ -295,7 +294,7 @@ export class GameEngine {
     this.timingProgress = 0;
     this.timingActive = false;
     this.timingFreezeTimer = 0;
-    this.ball.reset(new THREE.Vector3(0.55, 1.85, -hp - 4.4));
+    this.ball.reset(new THREE.Vector3(-0.55, 1.85, -hp - 4.4));
 
     if (this.match.innings.battingTeam === 'player') {
       this.pickAIDelivery();
@@ -355,14 +354,17 @@ export class GameEngine {
     const hp = VENUES[this.venueId].pitchLength / 2;
     const distFromStumpX = Math.abs(this.ball.pos.x);
 
-    // Freeze the meter briefly at exact swing point so player sees feedback
     this.timingFreezeTimer = 0.85;
 
     if (distFromStumpX > 1.25 || diff > 0.27) {
       return;
     }
 
-    let dirX = -this.aimX;
+    // Behind-the-batter camera mapping:
+    // Joystick RIGHT (+aimX) -> +X (Off Side, screen right)
+    // Joystick LEFT (-aimX)  -> -X (Leg Side, screen left)
+    // Joystick UP (-aimY)    -> -Z (Straight toward 6-run back net)
+    let dirX = this.aimX;
     let dirZ = this.aimY;
     if (Math.hypot(dirX, dirZ) < 0.15) {
       dirX = 0;
@@ -379,7 +381,6 @@ export class GameEngine {
     let launchVy = 2.0;
 
     if (diff <= 0.09) {
-      // PERFECT TIMING (anywhere inside the 62%–80% green sweet spot)
       if (this.chosenShot === 'loft') {
         speed = 23.5 * behindSquarePenalty;
         launchVy = 9.2;
@@ -395,7 +396,6 @@ export class GameEngine {
       }
       this.audio.playBatCrack(1.0);
     } else if (diff <= 0.155) {
-      // GOOD TIMING
       if (this.chosenShot === 'loft') {
         speed = 16.5 * behindSquarePenalty;
         launchVy = 7.4;
@@ -408,7 +408,6 @@ export class GameEngine {
       }
       this.audio.playBatCrack(0.65);
     } else {
-      // EARLY / LATE MISTIME
       speed = 8.4;
       launchVy = this.chosenShot === 'loft' ? 8.2 : 2.8;
       dirX += (Math.random() - 0.5) * 0.7;
@@ -438,7 +437,7 @@ export class GameEngine {
     const spinTurnX = isSpin ? -2.2 : 0;
 
     this.ball.launchDelivery(
-      new THREE.Vector3(0.45, 1.98, -hp + 0.1),
+      new THREE.Vector3(-0.45, 1.98, -hp + 0.1),
       this.currentBounceX,
       this.currentBounceZ,
       flightToBounce,
@@ -463,7 +462,7 @@ export class GameEngine {
   private finishBall(isWide = false): void {
     if (this.phase === 'deadBall' || this.phase === 'inningsBreak' || this.phase === 'matchOver') return;
     this.phase = 'deadBall';
-    this.phaseTimer = 1.6;
+    this.phaseTimer = 1.8;
     this.timingActive = false;
     this.timingFreezeTimer = 0;
     this.isRunning = false;
@@ -518,13 +517,12 @@ export class GameEngine {
       const t = Math.min(1, this.phaseTimer / runupDur);
       this.bowler.pos.z = THREE.MathUtils.lerp(-hp - 4.4, -hp - 0.1, t);
       this.bowler.updateBowlerAction(sDt, t > 0.78 ? 'deliver' : 'runup', Math.max(0, (t - 0.78) / 0.22));
-      this.ball.pos.set(this.bowler.pos.x - 0.1, 1.55 + Math.sin(t * Math.PI) * 0.45, this.bowler.pos.z + 0.25);
+      this.ball.pos.set(this.bowler.pos.x + 0.1, 1.55 + Math.sin(t * Math.PI) * 0.45, this.bowler.pos.z + 0.25);
       this.ball.syncVisuals();
       if (t >= 1) {
         this.launchCurrentDelivery();
       }
     } else if (this.phase === 'delivery') {
-      // Sync timing progress directly to the ball's real 3D Z-travel along the pitch
       if (!this.swungThisBall) {
         const startZ = -hp + 0.1;
         const hitZ = hp - 0.45;
@@ -535,7 +533,6 @@ export class GameEngine {
       this.batter.updateBatter(sDt);
       this.bowler.updateIdle(sDt);
 
-      // AI Batting decision synced to real ball travel
       if (this.match.innings.battingTeam === 'ai' && !this.swungThisBall && this.timingProgress >= SWEET_SPOT - 0.02) {
         this.swungThisBall = true;
         const aiErr = this.difficulty === 'beginner' ? 0.14 : this.difficulty === 'pro' ? 0.08 : 0.04;
@@ -547,7 +544,6 @@ export class GameEngine {
         this.evaluateShot(aiTiming);
       }
 
-      // Ball passes batter without contact
       if (this.ball.pos.z > hp + 1.15 && !this.ball.hitByBat) {
         const isWide = Math.abs(this.ball.pos.x) > 1.05;
         if (isWide) {
@@ -641,4 +637,54 @@ export class GameEngine {
           this.showBanner('RUN OUT!', 'DIRECT HIT ON THE STUMPS', 'red');
           this.finishBall(false);
         } else if (!this.ball.hitByBat) {
-          this.wicketThisBall = '
+          this.wicketThisBall = 'bowled';
+          this.showBanner('BOWLED!', 'TIMBER! STUMPS SHATTERED', 'red');
+          this.finishBall(false);
+        }
+      },
+      onWallHit: (ev) => {
+        this.audio.playNetHit();
+        if (!this.ball.hitByBat || this.deadBallPending) return;
+
+        if (ev.zone === 'straight') {
+          this.arena.showImpact(ev.position, ev.normal, '#facc15');
+          this.deadBallPending = true;
+          if (ev.onTheFull) {
+            this.boundaryRuns = this.rules.backNetFullRuns;
+            this.audio.playCheer(true);
+            this.showBanner('SIX! MAXIMUM!', 'STRAIGHT BACK NET ON THE FULL', 'gold');
+          } else {
+            this.boundaryRuns = this.rules.backNetBounceRuns;
+            this.audio.playCheer(false);
+            this.showBanner('FOUR RUNS!', 'STRAIGHT BOUNDARY AFTER BOUNCE', 'green');
+          }
+          this.finishBall(false);
+        } else if (ev.zone === 'side') {
+          this.arena.showImpact(ev.position, ev.normal, '#34d399');
+          const sideRuns = ev.onTheFull ? this.rules.sideNetFullRuns : this.rules.sideNetBounceRuns;
+          if (sideRuns > this.runsThisBall) {
+            this.runsThisBall = sideRuns;
+            this.showBanner(`+${sideRuns} SIDE NET`, ev.onTheFull ? 'ON THE FULL • LIVE BALL' : 'BOUNCE • LIVE BALL', 'green');
+          }
+          if (this.rules.sideNetDeadBall) {
+            this.deadBallPending = true;
+            this.finishBall(false);
+          }
+        } else if (ev.zone === 'keeper') {
+          this.arena.showImpact(ev.position, ev.normal, '#38bdf8');
+        }
+      },
+    });
+
+    this.arena.update(sDt);
+    const showWide = this.phase === 'ballInPlay' || (this.phase === 'deadBall' && this.ball.hitByBat);
+    this.cam.update(dt, venue, this.ball.pos, showWide);
+    this.arena.updateCameraVisibility(this.cam.camera.position, venue);
+  }
+
+  private loop = (now: number): void => {
+    this.rafId = requestAnimationFrame(this.loop);
+    const frameDt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    this
