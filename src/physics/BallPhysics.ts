@@ -19,7 +19,7 @@ export interface PhysicsCallbacks {
 export class BallPhysics {
   public pos = new THREE.Vector3(0, 1.9, -6.5);
   public vel = new THREE.Vector3();
-  public spin = new THREE.Vector3(); // lateral Magnus / turn
+  public spin = new THREE.Vector3();
   public active = false;
   public hasBouncedSinceHit = false;
   public bounceCount = 0;
@@ -27,50 +27,82 @@ export class BallPhysics {
   public isThrow = false;
 
   public mesh: THREE.Group;
-  private trailLine: THREE.Line;
+  private trailGroup = new THREE.Group();
+  private trailNodes: THREE.Mesh[] = [];
   private trailPoints: THREE.Vector3[] = [];
-  private maxTrail = 28;
+  private readonly maxTrail = 20;
   private shadowDisc: THREE.Mesh;
 
-  private readonly radius = 0.052; // slightly readable radius for broadcast view
+  private readonly radius = 0.062;
   private readonly gravity = -9.81;
 
   constructor(scene: THREE.Scene) {
     this.mesh = new THREE.Group();
-    // High-visibility optic-red leather cricket ball with crisp white seam
+
+    // Classic fluorescent green Vicky / Cosco box-cricket tennis ball (matte felt finish)
     const core = new THREE.Mesh(
-      new THREE.SphereGeometry(this.radius, 20, 20),
+      new THREE.SphereGeometry(this.radius, 22, 22),
       new THREE.MeshStandardMaterial({
-        color: '#dc2626',
-        emissive: '#7f1d1d',
-        emissiveIntensity: 0.35,
-        roughness: 0.32,
-        metalness: 0.08,
+        color: '#b7f527',
+        emissive: '#84cc16',
+        emissiveIntensity: 0.34,
+        roughness: 0.86,
+        metalness: 0.02,
       })
     );
     core.castShadow = true;
     this.mesh.add(core);
 
+    // Exact closed 3D curved white tennis-ball seam sitting flush on sphere
+    const seamPts: THREE.Vector3[] = [];
+    const segments = 64;
+    const seamR = this.radius * 1.015;
+    const a = 0.72;
+    const b = 0.28;
+    const c = 2 * Math.sqrt(a * b);
+    for (let i = 0; i < segments; i++) {
+      const t = (i / segments) * Math.PI * 2;
+      const x = a * Math.cos(t) + b * Math.cos(3 * t);
+      const y = a * Math.sin(t) - b * Math.sin(3 * t);
+      const z = c * Math.sin(2 * t);
+      seamPts.push(new THREE.Vector3(x * seamR, y * seamR, z * seamR));
+    }
+    const seamCurve = new THREE.CatmullRomCurve3(seamPts, true);
     const seam = new THREE.Mesh(
-      new THREE.TorusGeometry(this.radius * 0.99, 0.008, 8, 24),
-      new THREE.MeshBasicMaterial({ color: '#fef08a' })
+      new THREE.TubeGeometry(seamCurve, 64, 0.0048, 6, true),
+      new THREE.MeshBasicMaterial({ color: '#f8fafc' })
     );
     this.mesh.add(seam);
     scene.add(this.mesh);
 
-    // Crisp ground shadow under ball (essential for judging height!)
+    // Crisp ground shadow under ball to judge bounce height
     this.shadowDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.11, 16),
-      new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.42, depthWrite: false })
+      new THREE.CircleGeometry(0.13, 16),
+      new THREE.MeshBasicMaterial({
+        color: '#000000',
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+      })
     );
     this.shadowDisc.rotation.x = -Math.PI / 2;
     scene.add(this.shadowDisc);
 
-    // Ball trajectory trail
-    const geo = new THREE.BufferGeometry();
-    const mat = new THREE.LineBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.72 });
-    this.trailLine = new THREE.Line(geo, mat);
-    scene.add(this.trailLine);
+    // Pooled 3D mesh trail (works crisply on iOS Safari Retina where 1px WebGL lines disappear)
+    const nodeGeo = new THREE.SphereGeometry(1, 10, 10);
+    for (let i = 0; i < this.maxTrail; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: '#d9f99d',
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const node = new THREE.Mesh(nodeGeo, mat);
+      node.visible = false;
+      this.trailGroup.add(node);
+      this.trailNodes.push(node);
+    }
+    scene.add(this.trailGroup);
   }
 
   public reset(startPos: THREE.Vector3): void {
@@ -146,20 +178,17 @@ export class BallPhysics {
   ): void {
     if (!this.active) return;
 
-    // 2 substeps for zero tunneling
     const subDt = dt / 2;
     const halfL = venue.length / 2;
     const halfW = venue.width / 2;
     const halfPitch = venue.pitchLength / 2;
 
     for (let s = 0; s < 2; s++) {
-      // Gravity & air drag
       this.vel.y += this.gravity * subDt;
       const speed = this.vel.length();
       const drag = 0.016 * speed;
       this.vel.multiplyScalar(Math.max(0, 1 - drag * subDt));
 
-      // Swing in air before first bounce
       if (!this.hitByBat && this.bounceCount === 0) {
         this.vel.x += this.spin.x * subDt;
       }
@@ -167,16 +196,15 @@ export class BallPhysics {
       const prevZ = this.pos.z;
       this.pos.addScaledVector(this.vel, subDt);
 
-      // Ground bounce
+      // Ground bounce (livelier tennis-ball bounce on pitch & turf)
       if (this.pos.y <= this.radius) {
         this.pos.y = this.radius;
         const onPitch = Math.abs(this.pos.x) < 1.5 && Math.abs(this.pos.z) < halfPitch + 1.2;
-        const restitution = onPitch ? 0.66 : 0.48;
-        const friction = onPitch ? 0.93 : 0.82;
+        const restitution = onPitch ? 0.69 : 0.52;
+        const friction = onPitch ? 0.93 : 0.83;
 
         if (Math.abs(this.vel.y) > 0.6) {
           this.vel.y = Math.abs(this.vel.y) * restitution;
-          // Apply spin turn on first pitch bounce
           if (!this.hitByBat && this.bounceCount === 0) {
             this.vel.x += this.spin.z;
           }
@@ -218,7 +246,6 @@ export class BallPhysics {
 
       // Arena boundary net collisions
       const netDamping = 0.26;
-      // Straight boundary behind bowler (z = -halfL) => 6 FULL / 4 BOUNCE
       if (this.pos.z <= -halfL + this.radius) {
         this.pos.z = -halfL + this.radius;
         this.vel.z = Math.abs(this.vel.z) * netDamping;
@@ -232,7 +259,6 @@ export class BallPhysics {
         });
       }
 
-      // Behind keeper wall (z = +halfL) => Live / Byes only
       if (this.pos.z >= halfL - this.radius) {
         this.pos.z = halfL - this.radius;
         this.vel.z = -Math.abs(this.vel.z) * netDamping;
@@ -245,7 +271,6 @@ export class BallPhysics {
         });
       }
 
-      // Side nets (x = ±halfW) => 2 FULL / 1 BOUNCE
       if (this.pos.x >= halfW - this.radius) {
         this.pos.x = halfW - this.radius;
         this.vel.x = -Math.abs(this.vel.x) * netDamping;
@@ -268,7 +293,6 @@ export class BallPhysics {
         });
       }
 
-      // Roof net (y = venue.height)
       if (this.pos.y >= venue.height - this.radius) {
         this.pos.y = venue.height - this.radius;
         this.vel.y = -Math.abs(this.vel.y) * 0.35;
@@ -283,27 +307,38 @@ export class BallPhysics {
       }
     }
 
-    // Update trail
     this.trailPoints.push(this.pos.clone());
-    if (this.trailPoints.length > this.maxTrail) this.trailPoints.shift();
+    if (this.trailPoints.length > this.maxTrail) {
+      this.trailPoints.shift();
+    }
 
     this.syncVisuals();
   }
 
   public syncVisuals(): void {
     this.mesh.position.copy(this.pos);
-    this.mesh.rotation.x += 0.25;
-    this.mesh.rotation.y += 0.12;
+    this.mesh.rotation.x += 0.28;
+    this.mesh.rotation.y += 0.14;
     this.shadowDisc.position.set(this.pos.x, 0.028, this.pos.z);
-    const scale = Math.max(0.45, 1 - this.pos.y * 0.12);
-    this.shadowDisc.scale.setScalar(scale);
+    const shadowScale = Math.max(0.45, 1 - this.pos.y * 0.1);
+    this.shadowDisc.scale.setScalar(shadowScale);
 
-    if (this.trailPoints.length >= 2) {
-      this.trailLine.geometry.dispose();
-      this.trailLine.geometry = new THREE.BufferGeometry().setFromPoints(this.trailPoints);
-      this.trailLine.visible = this.active;
-    } else {
-      this.trailLine.visible = false;
+    const count = this.trailPoints.length;
+    const trailColor = this.hitByBat ? '#facc15' : this.isThrow ? '#fb7185' : '#d9f99d';
+
+    for (let i = 0; i < this.maxTrail; i++) {
+      const node = this.trailNodes[i];
+      if (!this.active || i >= count) {
+        node.visible = false;
+        continue;
+      }
+      const frac = (i + 1) / count;
+      node.visible = true;
+      node.position.copy(this.trailPoints[i]);
+      node.scale.setScalar(0.014 + frac * 0.036);
+      const mat = node.material as THREE.MeshBasicMaterial;
+      mat.color.set(trailColor);
+      mat.opacity = frac * 0.72;
     }
   }
 }
