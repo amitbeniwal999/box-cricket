@@ -48,16 +48,38 @@ export const ScorecardModal: React.FC<Props> = ({
             </tr>
           </thead>
           <tbody>
-            {snap.innings.batters.map((b, i) => (
-              <tr key={i}>
-                <td>{b.name}</td>
-                <td>{b.dismissal}</td>
-                <td>{b.runs}</td>
-                <td>{b.balls}</td>
-                <td>{b.fours}</td>
-                <td>{b.sixes}</td>
-              </tr>
-            ))}
+            {snap.innings.batters.map((b, i) => {
+              const isStriker = i === snap.innings.strikerIdx && !b.out;
+              return (
+                <tr key={i}>
+                  <td>
+                    {b.name}
+                    {isStriker ? ' *' : ''}
+                  </td>
+                  <td>{b.dismissal}</td>
+                  <td>{b.runs}</td>
+                  <td>{b.balls}</td>
+                  <td>{b.fours}</td>
+                  <td>{b.sixes}</td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td colSpan={2} style={{ color: '#94a3b8', fontWeight: 700 }}>
+                Extras (Wides)
+              </td>
+              <td colSpan={4} style={{ fontWeight: 800 }}>
+                {snap.innings.extras}
+              </td>
+            </tr>
+            <tr>
+              <td colSpan={2} style={{ color: '#facc15', fontWeight: 900 }}>
+                TOTAL ({formatOvers(snap.innings.ballsBowled)} ov)
+              </td>
+              <td colSpan={4} style={{ color: '#facc15', fontWeight: 900 }}>
+                {snap.innings.runs}/{snap.innings.wickets}
+              </td>
+            </tr>
           </tbody>
         </table>
 

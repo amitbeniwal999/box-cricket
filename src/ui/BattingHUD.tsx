@@ -19,6 +19,7 @@ export const BattingHUD: React.FC<Props> = ({
   const [shot, setShot] = useState<ShotType>('ground');
   const [knob, setKnob] = useState({ x: 0, y: -0.75 });
   const padRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
 
   const updateStick = (clientX: number, clientY: number) => {
     const el = padRef.current;
@@ -61,7 +62,7 @@ export const BattingHUD: React.FC<Props> = ({
         <span className="edge-label late">LATE</span>
       </div>
 
-      {/* Floating Run Button (Above thumb controls so nothing ever gets crushed) */}
+      {/* Floating Run Button */}
       {snap.canRun && (
         <div className="run-float-wrap">
           <button
@@ -80,16 +81,23 @@ export const BattingHUD: React.FC<Props> = ({
             ref={padRef}
             className="joystick"
             onPointerDown={(e) => {
+              draggingRef.current = true;
               e.currentTarget.setPointerCapture(e.pointerId);
               updateStick(e.clientX, e.clientY);
             }}
             onPointerMove={(e) => {
-              if (e.buttons > 0) updateStick(e.clientX, e.clientY);
+              if (draggingRef.current) updateStick(e.clientX, e.clientY);
+            }}
+            onPointerUp={() => {
+              draggingRef.current = false;
+            }}
+            onPointerCancel={() => {
+              draggingRef.current = false;
             }}
           >
             <span className="dir-label dir-top">6 NET</span>
-            <span className="dir-label dir-left">OFF</span>
-            <span className="dir-label dir-right">LEG</span>
+            <span className="dir-label dir-left">LEG</span>
+            <span className="dir-label dir-right">OFF</span>
             <div
               className="joystick-knob"
               style={{ transform: `translate(${knob.x * 28}px, ${knob.y * 28}px)` }}
