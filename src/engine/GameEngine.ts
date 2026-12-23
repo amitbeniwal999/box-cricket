@@ -39,6 +39,7 @@ export class GameEngine {
 
   private ambientLight!: THREE.HemisphereLight;
   private sunLight!: THREE.DirectionalLight;
+  private rimLight!: THREE.DirectionalLight;
 
   private batter!: CricketerActor;
   private nonStriker!: CricketerActor;
@@ -98,7 +99,7 @@ export class GameEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.38;
     this.container.appendChild(this.renderer.domElement);
 
     this.cam = new BroadcastCamera(container.clientWidth / Math.max(1, container.clientHeight));
@@ -121,11 +122,11 @@ export class GameEngine {
   }
 
   private setupLights(): void {
-    this.ambientLight = new THREE.HemisphereLight('#dbeafe', '#1e3a29', 1.0);
+    this.ambientLight = new THREE.HemisphereLight('#f0f9ff', '#27593b', 1.35);
     this.scene.add(this.ambientLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fffbeb', 1.6);
-    this.sunLight.position.set(10, 18, 8);
+    this.sunLight = new THREE.DirectionalLight('#fffdf5', 2.0);
+    this.sunLight.position.set(9, 18, 9);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.camera.left = -18;
     this.sunLight.shadow.camera.right = 18;
@@ -133,13 +134,18 @@ export class GameEngine {
     this.sunLight.shadow.camera.bottom = -18;
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
+
+    // Subtle cool floodlight counter-fill from bowler end so faces & jerseys stay bright
+    this.rimLight = new THREE.DirectionalLight('#dbeafe', 0.85);
+    this.rimLight.position.set(-8, 12, -14);
+    this.scene.add(this.rimLight);
   }
 
   private rebuildVenueAndActors(): void {
     const venue = VENUES[this.venueId];
     this.arena.build(venue, this.scene);
-    this.ambientLight.intensity = venue.ambientIntensity;
-    this.sunLight.intensity = venue.sunIntensity;
+    this.ambientLight.intensity = venue.ambientIntensity * 1.35;
+    this.sunLight.intensity = venue.sunIntensity * 1.28;
 
     [this.batter, this.nonStriker, this.bowler, this.umpire, ...this.fieldingAI.fielders].forEach((a) => {
       if (a) this.scene.remove(a.rig.root);
@@ -192,6 +198,15 @@ export class GameEngine {
     }
     this.fieldingAI.setFielders(fielders, venue);
     this.ball.reset(new THREE.Vector3(-0.55, 1.9, -hp - 4.4));
+    this.syncShotAimArrow();
+  }
+
+  private syncShotAimArrow(): void {
+    const showAim =
+      this.match.innings.battingTeam === 'player' &&
+      !this.swungThisBall &&
+      (this.phase === 'ready' || this.phase === 'runup' || this.phase === 'delivery');
+    this.arena.setShotAim(this.aimX, this.aimY, showAim, this.chosenShot);
   }
 
   public applyGraphics(tier: GraphicsTier): void {
@@ -234,10 +249,12 @@ export class GameEngine {
   public setAim(x: number, y: number): void {
     this.aimX = Math.max(-1, Math.min(1, x));
     this.aimY = Math.max(-1, Math.min(1, y));
+    this.syncShotAimArrow();
   }
 
   public setShotType(shot: ShotType): void {
     this.chosenShot = shot;
+    this.syncShotAimArrow();
   }
 
   public setBowlingDelivery(type: DeliveryType): void {
@@ -268,6 +285,7 @@ export class GameEngine {
   public returnToMenu(): void {
     this.phase = 'menu';
     this.arena.setPitchMarker(0, 0, false);
+    this.syncShotAimArrow();
     this.emitSnapshot();
   }
 
@@ -306,6 +324,7 @@ export class GameEngine {
       this.timingActive = true;
       this.timingProgress = 0;
     }
+    this.syncShotAimArrow();
     this.emitSnapshot();
   }
 
@@ -339,14 +358,25 @@ export class GameEngine {
     if (this.phase !== 'delivery' || this.swungThisBall || this.match.innings.battingTeam !== 'player') return;
     this.audio.unlock();
     this.swungThisBall = true;
+    this.syncShotAimArrow();
     this.batter.triggerBatSwing(this.chosenShot);
     this.evaluateShot(this.timingProgress);
   }
 
   public toggleRun(): void {
-    if (this.phase !== 'ballInPlay' || this.deadBallPending || this.match.innings.battingTeam !== 'player') return;
+    if (!this.isRunEligible()) return;
     this.isRunning = !this.isRunning;
     this.emitSnapshot();
+  }
+
+  private isRunEligible(): boolean {
+    if (this.phase !== 'ballInPlay' || this.deadBallPending || this.match.innings.battingTeam !== 'player') {
+      return false;
+    }
+    // Wait a beat after contact and hide RUN while ball is clearly sailing toward the straight 6 net
+    if (this.phaseTimer < 0.28) return false;
+    const obviousSixFlight = !this.ball.hasBouncedSinceHit && this.ball.vel.z < -12.5 && this.ball.pos.y > 2.0;
+    return !obviousSixFlight;
   }
 
   private evaluateShot(timing: number): void {
@@ -361,8 +391,8 @@ export class GameEngine {
     }
 
     // Behind-the-batter camera mapping:
-    // Joystick RIGHT (+aimX) -> +X (Off Side, screen right)
-    // Joystick LEFT (-aimX)  -> -X (Leg Side, screen left)
+    // Joystick RIGHT (+aimX) -> +X (Off Side)
+    // Joystick LEFT (-aimX)  -> -X (Leg Side)
     // Joystick UP (-aimY)    -> -Z (Straight toward 6-run back net)
     let dirX = this.aimX;
     let dirZ = this.aimY;
@@ -377,42 +407,59 @@ export class GameEngine {
 
     const behindSquarePenalty = dirZ > 0.25 ? 0.52 : 1.0;
 
-    let speed = 12;
-    let launchVy = 2.0;
+    let speed = 10;
+    let launchVy = 1.8;
 
     if (diff <= 0.09) {
+      // PERFECT TIMING (inside the green sweet spot)
       if (this.chosenShot === 'loft') {
-        speed = 23.5 * behindSquarePenalty;
-        launchVy = 9.2;
+        speed = 23.0 * behindSquarePenalty;
+        launchVy = 9.0;
         this.showBanner('PERFECT TIMING!', 'SWEET SPOT LOFT', 'gold');
       } else if (this.chosenShot === 'defend') {
-        speed = 5.5;
-        launchVy = 0.6;
+        speed = 4.6;
+        launchVy = 0.5;
         this.showBanner('SOLID DEFENSE', 'DEAD BAT', 'blue');
       } else {
-        speed = 19.2 * behindSquarePenalty;
-        launchVy = 2.1;
+        speed = 18.8 * behindSquarePenalty;
+        launchVy = 1.9;
         this.showBanner('CRISP STROKE!', 'SWEET SPOT DRIVE', 'green');
       }
       this.audio.playBatCrack(1.0);
     } else if (diff <= 0.155) {
+      // GOOD TIMING (clean contact, reachable by boundary fielders)
       if (this.chosenShot === 'loft') {
-        speed = 16.5 * behindSquarePenalty;
+        speed = 15.2 * behindSquarePenalty;
         launchVy = 7.4;
       } else if (this.chosenShot === 'defend') {
-        speed = 4.2;
+        speed = 3.6;
         launchVy = 0.4;
       } else {
-        speed = 14.5 * behindSquarePenalty;
-        launchVy = 1.6;
+        speed = 13.4 * behindSquarePenalty;
+        launchVy = 1.4;
       }
       this.audio.playBatCrack(0.65);
     } else {
-      speed = 8.4;
-      launchVy = this.chosenShot === 'loft' ? 8.2 : 2.8;
-      dirX += (Math.random() - 0.5) * 0.7;
-      this.audio.playBatCrack(0.32);
-      this.showBanner(timing < SWEET_SPOT ? 'EARLY MISTIME!' : 'LATE EDGE!', 'WATCH THE FIELDERS', 'neutral');
+      // EARLY / LATE MISTIME: genuinely weak off-the-toe chop or catchable skyer (never rolls for 4)
+      const isEarly = timing < SWEET_SPOT;
+      if (this.chosenShot === 'loft') {
+        speed = 5.4;
+        launchVy = 7.8;
+      } else if (this.chosenShot === 'defend') {
+        speed = 3.1;
+        launchVy = 2.2;
+      } else {
+        speed = 6.0;
+        launchVy = 1.5;
+      }
+      // Early swings pull toward leg (-X); late edges slice toward off (+X)
+      dirX += isEarly ? -0.45 : 0.48;
+      const mLen = Math.hypot(dirX, dirZ) || 1;
+      dirX /= mLen;
+      dirZ /= mLen;
+
+      this.audio.playBatCrack(0.28);
+      this.showBanner(isEarly ? 'EARLY MISTIME!' : 'LATE EDGE!', 'WATCH THE FIELDERS', 'neutral');
     }
 
     const exitVel = new THREE.Vector3(dirX * speed, launchVy, dirZ * speed);
@@ -421,6 +468,7 @@ export class GameEngine {
     this.phase = 'ballInPlay';
     this.phaseTimer = 0;
     this.arena.setPitchMarker(0, 0, false);
+    this.syncShotAimArrow();
     this.emitSnapshot();
   }
 
@@ -449,6 +497,7 @@ export class GameEngine {
     this.timingActive = this.match.innings.battingTeam === 'player';
     this.timingProgress = 0;
     this.timingFreezeTimer = 0;
+    this.syncShotAimArrow();
     this.emitSnapshot();
   }
 
@@ -467,6 +516,7 @@ export class GameEngine {
     this.timingFreezeTimer = 0;
     this.isRunning = false;
     this.arena.setPitchMarker(0, 0, false);
+    this.syncShotAimArrow();
 
     const totalRuns = this.boundaryRuns > 0 ? this.boundaryRuns : this.runsThisBall;
     const status = isWide
@@ -731,7 +781,7 @@ export class GameEngine {
       oversPerInnings: this.rules.oversPerInnings,
       timingProgress: this.timingProgress,
       timingActive: this.timingActive,
-      canRun: this.phase === 'ballInPlay' && !this.deadBallPending && this.match.innings.battingTeam === 'player',
+      canRun: this.isRunEligible(),
       isRunning: this.isRunning,
       runsThisBall: this.runsThisBall,
       ballSpeedKph: this.currentBallSpeedKph,
