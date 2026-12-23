@@ -22,9 +22,9 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .top-bar {
   position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  left: 12px;
-  right: 12px;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -38,11 +38,11 @@ html, body, #root, .game-shell, .canvas-mount {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(10, 18, 34, 0.86);
-  backdrop-filter: blur(10px);
+  background: rgba(10, 18, 34, 0.72);
+  backdrop-filter: blur(8px);
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   cursor: pointer;
 }
 
@@ -80,7 +80,7 @@ html, body, #root, .game-shell, .canvas-mount {
 }
 
 .chip-btn {
-  background: rgba(15, 23, 42, 0.84);
+  background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.3);
   color: #f8fafc;
   font-size: 11px;
@@ -93,17 +93,17 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .event-banner {
   position: absolute;
-  top: 72px;
+  top: 66px;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
-  padding: 10px 22px;
-  border-radius: 14px;
-  background: rgba(9, 15, 28, 0.9);
+  padding: 8px 18px;
+  border-radius: 12px;
+  background: rgba(9, 15, 28, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.2);
   pointer-events: none;
   z-index: 12;
-  min-width: 220px;
+  min-width: 200px;
 }
 
 .event-banner.tone-gold { border-color: #facc15; }
@@ -112,7 +112,7 @@ html, body, #root, .game-shell, .canvas-mount {
 .event-banner.tone-blue { border-color: #38bdf8; }
 
 .banner-title {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 900;
   letter-spacing: 0.04em;
 }
@@ -128,12 +128,12 @@ html, body, #root, .game-shell, .canvas-mount {
 .edge-meter {
   position: absolute;
   right: max(12px, env(safe-area-inset-right));
-  top: 44%;
+  top: 40%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
   z-index: 14;
   opacity: 0.32;
@@ -156,10 +156,10 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .edge-track {
   position: relative;
-  width: 18px;
-  height: 196px;
+  width: 16px;
+  height: 164px;
   border-radius: 99px;
-  background: rgba(10, 18, 34, 0.88);
+  background: rgba(10, 18, 34, 0.82);
   border: 1.5px solid rgba(226, 232, 240, 0.35);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   overflow: visible;
@@ -192,14 +192,14 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .edge-sweet-tag {
   position: absolute;
-  right: 24px;
+  right: 22px;
   top: 71%;
   transform: translateY(-50%);
   font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #4ade80;
-  background: rgba(5, 46, 22, 0.85);
+  background: rgba(5, 46, 22, 0.82);
   border: 1px solid rgba(74, 222, 128, 0.5);
   padding: 2px 5px;
   border-radius: 5px;
@@ -209,8 +209,8 @@ html, body, #root, .game-shell, .canvas-mount {
 .edge-ball-marker {
   position: absolute;
   left: 50%;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 55%, #7f1d1d);
@@ -230,23 +230,23 @@ html, body, #root, .game-shell, .canvas-mount {
 .edge-meter.sweet .edge-ball-marker {
   border-color: #bbf7d0;
   box-shadow: 0 0 16px #4ade80;
-  transform: translate(-50%, -50%) scale(1.18);
+  transform: translate(-50%, -50%) scale(1.16);
 }
 
 .run-float-wrap {
   position: absolute;
   left: 50%;
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 124px);
   transform: translateX(-50%);
   z-index: 15;
-  width: 220px;
+  width: 210px;
 }
 
 .hud-bottom {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -261,19 +261,19 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .joystick {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.78);
-  border: 2px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.56);
+  border: 2px solid rgba(148, 163, 184, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .joystick-knob {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: #38bdf8;
   box-shadow: 0 2px 10px rgba(56, 189, 248, 0.55);
@@ -300,10 +300,10 @@ html, body, #root, .game-shell, .canvas-mount {
 .timing-bar {
   position: relative;
   width: 100%;
-  height: 16px;
+  height: 14px;
   border-radius: 99px;
   overflow: hidden;
-  background: rgba(15, 23, 42, 0.88);
+  background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.25);
   opacity: 0.45;
   display: flex;
@@ -328,12 +328,12 @@ html, body, #root, .game-shell, .canvas-mount {
 
 .run-btn {
   width: 100%;
-  padding: 12px 14px;
+  padding: 11px 14px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.25);
-  background: #22c55e;
+  background: rgba(34, 197, 94, 0.92);
   color: #052e16;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.04em;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
@@ -341,7 +341,7 @@ html, body, #root, .game-shell, .canvas-mount {
 }
 
 .run-btn.cancel {
-  background: #ef4444;
+  background: rgba(239, 68, 68, 0.92);
   color: #ffffff;
 }
 
@@ -359,7 +359,7 @@ html, body, #root, .game-shell, .canvas-mount {
 }
 
 .mini-pill {
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.35);
   color: #cbd5e1;
   font-size: 10px;
@@ -377,26 +377,26 @@ html, body, #root, .game-shell, .canvas-mount {
 }
 
 .action-btn {
-  width: 86px;
-  height: 86px;
+  width: 82px;
+  height: 82px;
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.35);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 900;
   color: #ffffff;
   cursor: pointer;
 }
 
 .action-btn.swing {
-  background: linear-gradient(145deg, #2563eb, #1d4ed8);
+  background: linear-gradient(145deg, rgba(37, 99, 235, 0.9), rgba(29, 78, 216, 0.9));
 }
 
 .action-btn.bowl {
-  background: linear-gradient(145deg, #dc2626, #b91c1c);
+  background: linear-gradient(145deg, rgba(220, 38, 38, 0.9), rgba(185, 28, 28, 0.9));
 }
 
 .bowl-panel {
-  background: rgba(10, 18, 34, 0.86);
+  background: rgba(10, 18, 34, 0.78);
   border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 12px;
   padding: 8px 10px;
@@ -417,6 +417,133 @@ html, body, #root, .game-shell, .canvas-mount {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* Compact Landscape Mobile HUD: hugs screen edges so pitch & field stay unobstructed */
+@media (orientation: landscape) and (max-height: 520px) {
+  .top-bar {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+  }
+
+  .score-pill {
+    padding: 4px 9px;
+    gap: 7px;
+    border-radius: 9px;
+  }
+
+  .team-tag, .score-meta, .target-badge {
+    font-size: 10px;
+  }
+
+  .score-main {
+    font-size: 15px;
+  }
+
+  .chip-btn {
+    padding: 5px 8px;
+    font-size: 10px;
+    border-radius: 7px;
+  }
+
+  .event-banner {
+    top: 40px;
+    padding: 5px 14px;
+    min-width: 160px;
+  }
+
+  .banner-title {
+    font-size: 14px;
+  }
+
+  .banner-sub {
+    font-size: 9px;
+  }
+
+  /* Slimmer edge meter tucked cleanly above the bottom-right swing button */
+  .edge-meter {
+    top: 43%;
+    right: max(10px, env(safe-area-inset-right));
+    gap: 3px;
+  }
+
+  .edge-track {
+    width: 12px;
+    height: 112px;
+  }
+
+  .edge-ball-marker {
+    width: 16px;
+    height: 16px;
+  }
+
+  .edge-sweet-tag {
+    right: 17px;
+    font-size: 8px;
+    padding: 1px 4px;
+  }
+
+  .hud-bottom {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .joystick {
+    width: 78px;
+    height: 78px;
+    background: rgba(15, 23, 42, 0.42);
+  }
+
+  .joystick-knob {
+    width: 26px;
+    height: 26px;
+  }
+
+  /* Place shot pills side-by-side to the LEFT of SWING so vertical height stays tiny */
+  .swing-wrap {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  .shot-pills {
+    margin-bottom: 6px;
+  }
+
+  .mini-pill {
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  .action-btn {
+    width: 64px;
+    height: 64px;
+    font-size: 12px;
+    border-width: 2px;
+  }
+
+  /* Place RUN button low in the wide bottom-center gap (never covers the pitch) */
+  .run-float-wrap {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 185px;
+  }
+
+  .run-btn {
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+
+  .bowl-panel {
+    padding: 6px 8px;
+    max-width: 220px;
+  }
+
+  .sliders {
+    margin-top: 4px;
+    gap: 3px;
+  }
 }
 
 .overlay-backdrop {
