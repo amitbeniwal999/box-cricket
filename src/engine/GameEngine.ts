@@ -687,4 +687,74 @@ export class GameEngine {
     const frameDt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
-    this
+    this.fpsAccum += frameDt;
+    this.fpsFrames++;
+    if (this.fpsAccum >= 0.5) {
+      this.fps = Math.round(this.fpsFrames / this.fpsAccum);
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+    }
+
+    this.physicsAccum += frameDt;
+    while (this.physicsAccum >= this.fixedDt) {
+      this.stepSimulation(this.fixedDt);
+      this.physicsAccum -= this.fixedDt;
+    }
+
+    this.renderer.render(this.scene, this.cam.camera);
+
+    const uiInterval = this.timingActive ? 0.016 : 0.05;
+    this.uiAccum += frameDt;
+    if (this.uiAccum >= uiInterval) {
+      this.uiAccum = 0;
+      this.emitSnapshot();
+    }
+  };
+
+  private emitSnapshot(): void {
+    this.onSnapshot({
+      phase: this.phase,
+      inningsNumber: this.match.inningsNumber,
+      target: this.match.target,
+      playerBatting: this.match.innings.battingTeam === 'player',
+      innings: {
+        ...this.match.innings,
+        overBalls: [...this.match.innings.overBalls],
+        batters: this.match.innings.batters.map((b) => ({ ...b })),
+      },
+      firstInningsSummary: this.match.firstInningsSummary,
+      venueId: this.venueId,
+      graphics: this.graphics,
+      cameraMode: this.cam.mode,
+      speed: this.speed,
+      difficulty: this.difficulty,
+      oversPerInnings: this.rules.oversPerInnings,
+      timingProgress: this.timingProgress,
+      timingActive: this.timingActive,
+      canRun: this.phase === 'ballInPlay' && !this.deadBallPending && this.match.innings.battingTeam === 'player',
+      isRunning: this.isRunning,
+      runsThisBall: this.runsThisBall,
+      ballSpeedKph: this.currentBallSpeedKph,
+      eventBanner: this.eventBanner,
+      winnerText: this.match.winnerText,
+      fps: this.fps,
+      usingCustomGLB: this.charLoader.anyCustomLoaded,
+    });
+  }
+
+  private handleResize = (): void => {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    this.renderer.setSize(w, h);
+    this.cam.resize(w, h);
+  };
+
+  public dispose(): void {
+    cancelAnimationFrame(this.rafId);
+    window.removeEventListener('resize', this.handleResize);
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}
