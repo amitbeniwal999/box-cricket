@@ -24,11 +24,31 @@ export class ArenaBuilder {
   private impactRing!: THREE.Mesh;
   private impactTimer = 0;
 
+  // 3D Ground Shot-Aim Arrow (anchored at batter crease)
+  private aimGroup = new THREE.Group();
+  private aimShaft!: THREE.Mesh;
+  private aimHead!: THREE.Mesh;
+  private aimRing!: THREE.Mesh;
+  private aimPulse = 0;
+
+  private brightenHex(hex: string, satBoost: number, lightBoost: number): string {
+    const c = new THREE.Color(hex);
+    const hsl = { h: 0, s: 0, l: 0 };
+    c.getHSL(hsl);
+    c.setHSL(
+      hsl.h,
+      THREE.MathUtils.clamp(hsl.s + satBoost, 0, 1),
+      THREE.MathUtils.clamp(hsl.l + lightBoost, 0, 0.85)
+    );
+    return `#${c.getHexString()}`;
+  }
+
   public build(venue: VenueConfig, scene: THREE.Scene): void {
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
     this.roofGroup = new THREE.Group();
+    this.aimGroup = new THREE.Group();
 
     const halfL = venue.length / 2;
     const halfW = venue.width / 2;
@@ -36,24 +56,38 @@ export class ArenaBuilder {
     const halfPitch = venue.pitchLength / 2;
 
     scene.background = new THREE.Color(venue.skyTop);
-    scene.fog = new THREE.Fog(venue.skyBottom, 42, 98);
+    scene.fog = new THREE.Fog(venue.skyBottom, 48, 115);
 
-    const turfTex = TextureFactory.createTurfTexture(venue.turfPrimary, venue.turfSecondary);
+    // Overhead shadowless stadium floodlight fill so turf & players stay crisp and bright
+    const arenaFill = new THREE.PointLight('#f8fafc', 36, 46, 1.35);
+    arenaFill.position.set(0, h - 0.6, 0.5);
+    this.group.add(arenaFill);
+
+    // Vibrant floodlit emerald artificial turf
+    const brightPrimary = this.brightenHex(venue.turfPrimary, 0.14, 0.12);
+    const brightSecondary = this.brightenHex(venue.turfSecondary, 0.12, 0.10);
+    const turfTex = TextureFactory.createTurfTexture(brightPrimary, brightSecondary);
     const turfMat = new THREE.MeshStandardMaterial({
       map: turfTex,
-      roughness: 0.92,
+      roughness: 0.82,
       metalness: 0.02,
+      emissive: new THREE.Color('#0c3b20'),
+      emissiveIntensity: 0.32,
     });
     const turf = new THREE.Mesh(new THREE.PlaneGeometry(venue.width + 8, venue.length + 8), turfMat);
     turf.rotation.x = -Math.PI / 2;
     turf.receiveShadow = true;
     this.group.add(turf);
 
+    // High-contrast bright rolled clay pitch
     const pitchTex = TextureFactory.createPitchTexture();
     const pitchMat = new THREE.MeshStandardMaterial({
       map: pitchTex,
-      roughness: 0.88,
+      color: '#fff6e5',
+      roughness: 0.8,
       metalness: 0.02,
+      emissive: new THREE.Color('#4a3822'),
+      emissiveIntensity: 0.24,
     });
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(2.8, venue.pitchLength + 2.8), pitchMat);
     pitch.rotation.x = -Math.PI / 2;
@@ -61,7 +95,13 @@ export class ArenaBuilder {
     pitch.receiveShadow = true;
     this.group.add(pitch);
 
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#e8eef5', roughness: 0.6 });
+    // Crisp white boundary perimeter floor trim
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      emissive: '#e2e8f0',
+      emissiveIntensity: 0.22,
+      roughness: 0.5,
+    });
     const makeBorder = (w: number, d: number, x: number, z: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), trimMat);
       m.position.set(x, 0.03, z);
@@ -119,7 +159,7 @@ export class ArenaBuilder {
     const netMat = new THREE.MeshBasicMaterial({
       map: netTex,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.44,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -137,7 +177,7 @@ export class ArenaBuilder {
     makeWallNet(venue.length, halfW, 0, -Math.PI / 2);
     makeWallNet(venue.length, -halfW, 0, Math.PI / 2);
 
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.65, roughness: 0.35 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.35 });
     const poles: [number, number][] = [
       [-halfW, -halfL], [halfW, -halfL],
       [-halfW, halfL], [halfW, halfL],
@@ -149,7 +189,7 @@ export class ArenaBuilder {
       this.group.add(pole);
     });
 
-    const ledMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+    const ledMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     const ledHousingMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.5, roughness: 0.4 });
     [-halfW + 0.5, halfW - 0.5].forEach((lx) => {
       [-halfL * 0.55, 0, halfL * 0.55].forEach((lz) => {
@@ -157,7 +197,7 @@ export class ArenaBuilder {
         housing.position.set(lx, h - 0.2, lz);
         this.roofGroup.add(housing);
 
-        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 2.6), ledMat);
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 2.6), ledMat);
         strip.rotation.x = Math.PI / 2;
         strip.position.set(lx, h - 0.3, lz);
         this.roofGroup.add(strip);
@@ -170,7 +210,7 @@ export class ArenaBuilder {
         new THREE.MeshBasicMaterial({
           map: netTex,
           transparent: true,
-          opacity: 0.22,
+          opacity: 0.2,
           side: THREE.DoubleSide,
           depthWrite: false,
         })
@@ -187,20 +227,23 @@ export class ArenaBuilder {
     this.group.add(this.bowlerStumps.group);
 
     this.pitchMarker = new THREE.Mesh(
-      new THREE.CircleGeometry(0.24, 24),
-      new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.72, depthWrite: false })
+      new THREE.CircleGeometry(0.26, 24),
+      new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.78, depthWrite: false })
     );
     this.pitchMarker.rotation.x = -Math.PI / 2;
-    this.pitchMarker.position.set(0, 0.03, 2.6);
+    this.pitchMarker.position.set(0, 0.032, 2.6);
     this.group.add(this.pitchMarker);
 
     this.pitchMarkerRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.28, 0.36, 28),
-      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false })
+      new THREE.RingGeometry(0.3, 0.39, 28),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false })
     );
     this.pitchMarkerRing.rotation.x = -Math.PI / 2;
-    this.pitchMarkerRing.position.set(0, 0.032, 2.6);
+    this.pitchMarkerRing.position.set(0, 0.035, 2.6);
     this.group.add(this.pitchMarkerRing);
+
+    this.buildShotAimArrow(halfPitch);
+    this.group.add(this.aimGroup);
 
     this.impactRing = new THREE.Mesh(
       new THREE.RingGeometry(0.2, 0.55, 24),
@@ -211,12 +254,90 @@ export class ArenaBuilder {
     scene.add(this.group);
   }
 
+  private buildShotAimArrow(halfPitch: number): void {
+    this.aimGroup.position.set(0, 0.045, halfPitch - 0.5);
+    this.aimGroup.visible = false;
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.aimRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.56, 32), ringMat);
+    this.aimRing.rotation.x = -Math.PI / 2;
+    this.aimGroup.add(this.aimRing);
+
+    const shaftMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.aimShaft = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 3.0), shaftMat);
+    this.aimShaft.rotation.x = -Math.PI / 2;
+    this.aimShaft.position.set(0, 0, -2.05);
+    this.aimGroup.add(this.aimShaft);
+
+    const headShape = new THREE.Shape();
+    headShape.moveTo(0, 0.58);
+    headShape.lineTo(-0.42, -0.22);
+    headShape.lineTo(0.42, -0.22);
+    headShape.closePath();
+
+    const headMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.aimHead = new THREE.Mesh(new THREE.ShapeGeometry(headShape), headMat);
+    this.aimHead.rotation.x = -Math.PI / 2;
+    this.aimHead.position.set(0, 0.002, -3.72);
+    this.aimGroup.add(this.aimHead);
+  }
+
+  public setShotAim(
+    aimX: number,
+    aimY: number,
+    visible: boolean,
+    shotType: 'ground' | 'loft' | 'defend' = 'ground'
+  ): void {
+    this.aimGroup.visible = visible;
+    if (!visible) return;
+
+    let dirX = aimX;
+    let dirZ = aimY;
+    if (Math.hypot(dirX, dirZ) < 0.15) {
+      dirX = 0;
+      dirZ = -1;
+    }
+
+    // Local arrow points along -Z; rotate around Y so -Z maps onto (dirX, dirZ)
+    this.aimGroup.rotation.y = Math.atan2(-dirX, -dirZ);
+
+    const color =
+      shotType === 'loft' ? '#facc15' :
+      shotType === 'defend' ? '#94a3b8' : '#38bdf8';
+    const lengthScale =
+      shotType === 'loft' ? 1.18 :
+      shotType === 'defend' ? 0.58 : 0.96;
+
+    this.aimGroup.scale.set(1, 1, lengthScale);
+    (this.aimRing.material as THREE.MeshBasicMaterial).color.set(color);
+    (this.aimShaft.material as THREE.MeshBasicMaterial).color.set(color);
+    (this.aimHead.material as THREE.MeshBasicMaterial).color.set(color);
+  }
+
   private createStumps(zPos: number): StumpSet {
     const group = new THREE.Group();
     group.position.set(0, 0, zPos);
 
-    const woodMat = new THREE.MeshStandardMaterial({ color: '#eab676', roughness: 0.45, metalness: 0.05 });
-    const ledCapMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 0.35 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#f3c584', roughness: 0.42, metalness: 0.05 });
+    const ledCapMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#ef4444', emissiveIntensity: 0.45 });
     const stumps: THREE.Mesh[] = [];
     const bails: THREE.Mesh[] = [];
 
@@ -283,8 +404,8 @@ export class ArenaBuilder {
   public setPitchMarker(x: number, z: number, visible: boolean, colorHex = '#22c55e'): void {
     this.pitchMarker.visible = visible;
     this.pitchMarkerRing.visible = visible;
-    this.pitchMarker.position.set(x, 0.03, z);
-    this.pitchMarkerRing.position.set(x, 0.032, z);
+    this.pitchMarker.position.set(x, 0.032, z);
+    this.pitchMarkerRing.position.set(x, 0.035, z);
     (this.pitchMarker.material as THREE.MeshBasicMaterial).color.set(colorHex);
   }
 
@@ -298,6 +419,13 @@ export class ArenaBuilder {
   }
 
   public update(dt: number): void {
+    if (this.aimGroup.visible) {
+      this.aimPulse += dt * 4.2;
+      const alpha = 0.68 + Math.sin(this.aimPulse) * 0.18;
+      (this.aimShaft.material as THREE.MeshBasicMaterial).opacity = alpha;
+      (this.aimHead.material as THREE.MeshBasicMaterial).opacity = Math.min(0.95, alpha + 0.14);
+    }
+
     if (this.impactTimer > 0) {
       this.impactTimer = Math.max(0, this.impactTimer - dt);
       const t = 1 - this.impactTimer / 0.6;
